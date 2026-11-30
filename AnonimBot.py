@@ -935,7 +935,7 @@ async def who_is_it_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     payment_link = f"{SITE_URL}/pay/{user_id}"
     text = "<b>💌 Узнайте, кто отправил вам анонимное сообщение – всего за 11₽!</b>"
     keyboard = [
-        [InlineKeyboardButton("👀 Узнать отправителя", url=payment_link)]
+        [InlineKeyboardButton("💌 Купить за 11₽", url=payment_link)]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     await query.message.reply_text(
