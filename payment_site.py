@@ -574,7 +574,7 @@ async def payment_page(
             <main class="page">
                 <section class="card">
                     <div class="hero-icon" aria-hidden="true">💌</div>
-                    <h1>Узнайте, кто пишет вам анонимные сообщения — всего за 5 рублей!</h1>
+                    <h1>Узнайте, кто пишет вам анонимные сообщения — всего за 11 рублей!</h1>
                     <p class="lead">Вам доступна функция просмотра авторов анонимных сообщений.</p>
                     <div class="payment-shell">
                         <div id="widget-container">
@@ -597,7 +597,7 @@ async def payment_page(
                         publicTerminalId: {json.dumps(CLOUDPAYMENTS_PUBLIC_ID)},
                         paymentSchema: 'Single',
                         description: "Premium access for 1 day",
-                        amount: 5,
+                        amount: 11,
                         currency: "RUB",
                         language: "ru-RU",
                         userInfo: {{
@@ -628,7 +628,7 @@ async def payment_page(
                         }},
                         components: {{
                             paymentButton: {{
-                                text: "💳 Оплатить 5 ₽",
+                                text: "💳 Оплатить 11 ₽",
                                 fontSize: "16px"
                             }},
                             paymentForm: {{
@@ -862,7 +862,7 @@ async def payment_page(
                     <div class="checkbox-item">
                         <input type="checkbox" id="terms_check" onchange="checkCheckboxes()">
                         <label for="terms_check">
-                            Вы подтверждаете согласие с <a href="{DOC3_URL}" target="_blank">правилами рекуррентных платежей</a>. Сейчас вы платите 5₽ за пробный период Премиум-подписки за 1 день, далее 699₽ раз в 7 дней, либо 299₽ раз в 3 дня, либо 99₽ раз в 1 день согласно <a href="{DOC3_URL}" target="_blank">тарифам</a>. Отменить можно в любой момент.
+                            Вы подтверждаете согласие с <a href="{DOC3_URL}" target="_blank">правилами рекуррентных платежей</a>. Сейчас вы платите 11₽ за пробный период Премиум-подписки за 1 день, далее 699₽ раз в 7 дней, либо 299₽ раз в 3 дня, либо 99₽ раз в 1 день согласно <a href="{DOC3_URL}" target="_blank">тарифам</a>. Отменить можно в любой момент.
                         </label>
                     </div>
                 </div>

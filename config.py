@@ -30,7 +30,7 @@ class Config:
     )
     
     # Установочный платеж (в копейках)
-    INITIAL_PAYMENT: int = 500  # 5.00 RUB
+    INITIAL_PAYMENT: int = 1100  # 11.00 RUB
 
     BILLING_INTERVAL_DAYS: int = 1
     

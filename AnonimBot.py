@@ -93,7 +93,7 @@ async def _send_private_premium_required(message, sender_id: int) -> None:
     )]]
     await message.reply_text(
         "🔒 Эта ссылка приватная. Написать по ней могут только пользователи с активным Premium.\n\n"
-        "Оформи Premium за 5р, затем снова открой личную ссылку этого человека.",
+        "Оформи Premium за 11р, затем снова открой личную ссылку этого человека.",
         reply_markup=InlineKeyboardMarkup(keyboard),
     )
 
@@ -933,7 +933,7 @@ async def who_is_it_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     payment_link = f"{SITE_URL}/pay/{user_id}"
-    text = "<b>💌 Узнайте, кто отправил вам анонимное сообщение – всего за 5₽!</b>"
+    text = "<b>💌 Узнайте, кто отправил вам анонимное сообщение – всего за 11₽!</b>"
     keyboard = [
         [InlineKeyboardButton("👀 Узнать отправителя", url=payment_link)]
     ]
