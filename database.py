@@ -605,6 +605,9 @@ async def _ensure_core_schema(conn):
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS has_seen_premium_offer BOOLEAN DEFAULT FALSE"
     )
     await conn.execute(
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_terms_accepted_at TIMESTAMPTZ"
+    )
+    await conn.execute(
         "ALTER TABLE blocked_users ADD COLUMN IF NOT EXISTS blocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
     )
     await conn.execute(
@@ -633,7 +636,8 @@ async def init_db():
                 username TEXT,
                 first_name TEXT,
                 registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                has_seen_premium_offer BOOLEAN DEFAULT FALSE
+                has_seen_premium_offer BOOLEAN DEFAULT FALSE,
+                payment_terms_accepted_at TIMESTAMPTZ
             )
         """)
         
@@ -979,6 +983,27 @@ async def mark_premium_offer_as_seen(user_id: int):
     conn = await get_conn()
     try:
         await conn.execute("UPDATE users SET has_seen_premium_offer = TRUE WHERE telegram_id = $1", user_id)
+    finally:
+        await release_conn(conn)
+
+async def has_accepted_payment_terms(user_id: int) -> bool:
+    conn = await get_conn()
+    try:
+        return bool(await conn.fetchval(
+            "SELECT payment_terms_accepted_at IS NOT NULL FROM users WHERE telegram_id = $1",
+            user_id,
+        ))
+    finally:
+        await release_conn(conn)
+
+async def mark_payment_terms_as_accepted(user_id: int) -> None:
+    conn = await get_conn()
+    try:
+        await conn.execute(
+            "UPDATE users SET payment_terms_accepted_at = COALESCE(payment_terms_accepted_at, NOW()) "
+            "WHERE telegram_id = $1",
+            user_id,
+        )
     finally:
         await release_conn(conn)
 

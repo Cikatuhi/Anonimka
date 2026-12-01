@@ -842,7 +842,6 @@ async def application_error_handler(update: object, context: ContextTypes.DEFAUL
 
 async def who_is_it_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
     
     user = query.from_user
     user_id = user.id
@@ -932,18 +931,60 @@ async def who_is_it_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await query.answer("❌ Нет пользователей")
         return
     
+    try:
+        terms_accepted = await database.has_accepted_payment_terms(user_id)
+    except Exception:
+        logging.exception("Не удалось проверить согласие пользователя с условиями оплаты")
+        await query.answer("Не удалось проверить согласие. Попробуйте ещё раз позже.", show_alert=True)
+        return
+
+    if not terms_accepted:
+        keyboard = [[InlineKeyboardButton(
+            "✅ Согласен с условиями",
+            callback_data="accept_payment_terms",
+        )]]
+        await query.message.reply_text(
+            f"Переходя к оплате, вы принимаете <a href=\"{SITE_URL}/doc3\">наши тарифы</a> "
+            "и соглашаетесь с дальнейшей пролонгацией подписки.",
+            reply_markup=InlineKeyboardMarkup(keyboard),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
+        await query.answer()
+        return
+
+    await send_payment_link(query, user_id)
+    await query.answer("🔗 Ссылка на оплату отправлена!")
+
+
+async def accept_payment_terms_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    user_id = query.from_user.id
+    try:
+        await database.register_user(
+            user_id,
+            query.from_user.username or "без_юзернейма",
+            query.from_user.first_name or "Пользователь",
+        )
+        await database.mark_payment_terms_as_accepted(user_id)
+    except Exception:
+        logging.exception("Не удалось сохранить согласие с условиями оплаты")
+        await query.answer("Не удалось сохранить согласие. Попробуйте ещё раз.", show_alert=True)
+        return
+
+    await query.answer("Согласие сохранено")
+    await send_payment_link(query, user_id)
+
+
+async def send_payment_link(query, user_id: int):
     payment_link = f"{SITE_URL}/pay/{user_id}"
     text = "<b>💌 Узнайте, кто отправил вам анонимное сообщение – всего за 11₽!</b>"
-    keyboard = [
-        [InlineKeyboardButton("💌 Купить за 11₽", url=payment_link)]
-    ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
+    keyboard = [[InlineKeyboardButton("💌 Купить за 11₽", url=payment_link)]]
     await query.message.reply_text(
         text=text,
-        reply_markup=reply_markup,
-        parse_mode="HTML"
+        reply_markup=InlineKeyboardMarkup(keyboard),
+        parse_mode="HTML",
     )
-    await query.answer("🔗 Ссылка на оплату отправлена!")
 
 
 async def show_sender_as_new_message(query, sender_id, sender_data=None):
@@ -1237,6 +1278,7 @@ def main():
     app.add_handler(CallbackQueryHandler(subgram_callback_handler, pattern=r"^subgram-op$"))
     app.add_handler(CallbackQueryHandler(reply_anon_handler, pattern="reply_"))
     app.add_handler(CallbackQueryHandler(who_is_it_handler, pattern="who_is_it"))
+    app.add_handler(CallbackQueryHandler(accept_payment_terms_handler, pattern=r"^accept_payment_terms$"))
     app.add_handler(CallbackQueryHandler(confirm_unsubscribe_handler, pattern="confirm_unsubscribe"))
     app.add_handler(CallbackQueryHandler(cancel_unsubscribe_handler, pattern="cancel_unsubscribe"))
     app.add_handler(CallbackQueryHandler(unknown_callback_handler))
