@@ -932,7 +932,16 @@ async def who_is_it_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     try:
-        terms_accepted = await database.has_accepted_payment_terms(user_id)
+        # This switch is controlled from the admin panel.  When disabled, the
+        # legacy flow is restored and the payment link is sent immediately.
+        consent_required = str(
+            await database.get_setting("require_payment_terms_consent", "true")
+        ).lower() == "true"
+        terms_accepted = (
+            True
+            if not consent_required
+            else await database.has_accepted_payment_terms(user_id)
+        )
     except Exception:
         logging.exception("Не удалось проверить согласие пользователя с условиями оплаты")
         await query.answer("Не удалось проверить согласие. Попробуйте ещё раз позже.", show_alert=True)

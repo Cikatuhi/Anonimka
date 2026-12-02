@@ -2424,7 +2424,7 @@ async def settings_page(request: Request):
     html = '''
     <div class="page-title">⚙️ Настройки</div>
     <div class="form-container">
-        <h3 style="margin-bottom: 7px;">Подтверждение оплаты</h3>
+        <h3 style="margin-bottom: 7px;">Чекбоксы на странице оплаты</h3>
         <p style="color: var(--muted); font-size: 13px; margin-bottom: 18px;">Показывает пользователю элементы подтверждения после оплаты.</p>
         <div class="system-status-row" style="margin-bottom: 18px;">
             <span>Текущий статус</span>
@@ -2435,6 +2435,19 @@ async def settings_page(request: Request):
             <button id="disable-confirmation" onclick="setSetting('false')" class="glow-button setting-choice __DISABLE_ACTIVE__" aria-pressed="__DISABLE_PRESSED__">❌ Отключить</button>
         </div>
         <div id="setting-feedback" class="setting-feedback" role="status" aria-live="polite"></div>
+    </div>
+    <div class="form-container" style="margin-top: 16px;">
+        <h3 style="margin-bottom: 7px;">Подтверждение условий перед оплатой</h3>
+        <p style="color: var(--muted); font-size: 13px; margin-bottom: 18px;">Одноразовое подтверждение при первом нажатии «Узнать кто это» в боте.</p>
+        <div class="system-status-row" style="margin-bottom: 18px;">
+            <span>Текущий статус</span>
+            <span id="terms-status" class="status-pill __TERMS_STATUS_CLASS__">__TERMS_STATUS_LABEL__</span>
+        </div>
+        <div class="setting-actions">
+            <button id="enable-terms" onclick="setTermsSetting('true')" class="glow-button setting-choice __TERMS_ENABLE_ACTIVE__" aria-pressed="__TERMS_ENABLE_PRESSED__">✅ Включить</button>
+            <button id="disable-terms" onclick="setTermsSetting('false')" class="glow-button setting-choice __TERMS_DISABLE_ACTIVE__" aria-pressed="__TERMS_DISABLE_PRESSED__">❌ Отключить</button>
+        </div>
+        <div id="terms-feedback" class="setting-feedback" role="status" aria-live="polite"></div>
     </div>
     <style>
         .setting-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -2450,6 +2463,10 @@ async def settings_page(request: Request):
         const disableButton = document.getElementById('disable-confirmation');
         const statusElement = document.getElementById('confirmation-status');
         const feedbackElement = document.getElementById('setting-feedback');
+        const termsEnableButton = document.getElementById('enable-terms');
+        const termsDisableButton = document.getElementById('disable-terms');
+        const termsStatusElement = document.getElementById('terms-status');
+        const termsFeedbackElement = document.getElementById('terms-feedback');
 
         function renderSetting(enabled) {
             statusElement.textContent = enabled ? 'Включено' : 'Отключено';
@@ -2486,6 +2503,39 @@ async def settings_page(request: Request):
                 disableButton.disabled = false;
             }
         }
+
+        function renderTermsSetting(enabled) {
+            termsStatusElement.textContent = enabled ? 'Включено' : 'Отключено';
+            termsStatusElement.className = 'status-pill ' + (enabled ? 'status-ok' : 'status-down');
+            termsEnableButton.classList.toggle('is-active', enabled);
+            termsDisableButton.classList.toggle('is-active', !enabled);
+            termsEnableButton.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+            termsDisableButton.setAttribute('aria-pressed', enabled ? 'false' : 'true');
+        }
+
+        async function setTermsSetting(value) {
+            const enabled = value === 'true';
+            termsEnableButton.disabled = true;
+            termsDisableButton.disabled = true;
+            termsFeedbackElement.textContent = 'Сохраняем…';
+            termsFeedbackElement.classList.remove('is-error');
+            try {
+                const response = await fetch('/api/settings/update', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: 'require_payment_terms_consent', value: value })
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.error || 'Не удалось сохранить настройку');
+                renderTermsSetting(enabled);
+                termsFeedbackElement.textContent = '✓ Настройка сохранена';
+            } catch (e) {
+                termsFeedbackElement.textContent = 'Ошибка: ' + e.message;
+                termsFeedbackElement.classList.add('is-error');
+            } finally {
+                termsEnableButton.disabled = false;
+                termsDisableButton.disabled = false;
+            }
+        }
     </script>
     '''
     html = (html
@@ -2495,6 +2545,16 @@ async def settings_page(request: Request):
         .replace('__DISABLE_ACTIVE__', 'is-active' if confirmation_enabled is False else '')
         .replace('__ENABLE_PRESSED__', 'true' if confirmation_enabled is True else 'false')
         .replace('__DISABLE_PRESSED__', 'true' if confirmation_enabled is False else 'false'))
+    terms_value = await database.get_setting("require_payment_terms_consent", "true")
+    terms_enabled = str(terms_value).lower() == "true"
+    html = (html
+        .replace('__TERMS_ENABLED__', 'true' if terms_enabled else 'false')
+        .replace('__TERMS_STATUS_CLASS__', 'status-ok' if terms_enabled else 'status-down')
+        .replace('__TERMS_STATUS_LABEL__', 'Включено' if terms_enabled else 'Отключено')
+        .replace('__TERMS_ENABLE_ACTIVE__', 'is-active' if terms_enabled else '')
+        .replace('__TERMS_DISABLE_ACTIVE__', 'is-active' if not terms_enabled else '')
+        .replace('__TERMS_ENABLE_PRESSED__', 'true' if terms_enabled else 'false')
+        .replace('__TERMS_DISABLE_PRESSED__', 'true' if not terms_enabled else 'false'))
     menu = MENU.replace('⚙️ Настройки', '<span style="color:#7c3aed; text-shadow: 0 0 30px #7c3aed44;">⚙️ Настройки</span>')
     return HTMLResponse(content=BASE_HTML.replace('MENU_PLACEHOLDER', menu).replace('CONTENT_PLACEHOLDER', html))
 
@@ -2506,7 +2566,7 @@ async def update_setting(request: Request):
         key = body.get("key")
         value = str(body.get("value", "")).lower()
 
-        if key != "show_payment_checkboxes":
+        if key not in {"show_payment_checkboxes", "require_payment_terms_consent"}:
             return JSONResponse(
                 content={"success": False, "error": "Неизвестная настройка"},
                 status_code=400,
